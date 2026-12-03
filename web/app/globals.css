@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sea: #1f4fa3;
+  --color-sea-deep: #163a7a;
+  --color-wash: #f5f7fb;
+  --color-ink: #152238;
+  --color-muted: #55617a;
+  --color-line: #dce3ee;
+  --color-olive: #5e6b2f;
+  --color-sun: #f4c34a;
+  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-plex);
+}
+
+body {
+  background: var(--color-wash);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sea);
+  outline-offset: 2px;
+}
+
+/* The one orchestrated motion: a new idea arriving live over JMS. */
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(-14px); background-color: #fdf0c4; }
+  45% { opacity: 1; transform: none; background-color: #fdf0c4; }
+  to { background-color: #ffffff; }
+}
+.arrive { animation: arrive 2.4s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .arrive { animation: none; }
+}
