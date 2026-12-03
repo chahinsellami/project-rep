@@ -73,13 +73,20 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
     }
 
     @Override
-    public Idea postIdea(String founderId, String title, String summary, String sector, long fundingNeeded)
-            throws AppException {
+    public Idea postIdea(String founderId, String title, String summary, String sector, String stage, String city,
+                         long fundingNeeded) throws AppException {
+        return postIdea(founderId, title, summary, sector, stage, city, fundingNeeded, System.currentTimeMillis());
+    }
+
+    /** Same as the remote method with an explicit date; the demo data uses it to spread ideas over past days. */
+    Idea postIdea(String founderId, String title, String summary, String sector, String stage, String city,
+                  long fundingNeeded, long createdAt) throws AppException {
         User founder = user(founderId, Role.FOUNDER);
         if (sector == null || !Messaging.SECTORS.contains(sector)) throw new AppException("Unknown sector");
+        if (stage == null || !Messaging.STAGES.contains(stage)) throw new AppException("Unknown stage");
         if (fundingNeeded < 0) throw new AppException("Funding must be positive");
         Idea idea = new Idea(nextId("i"), founder.id(), founder.name(), required(title, "Title", 100),
-                required(summary, "Summary", 2000), sector, fundingNeeded, System.currentTimeMillis());
+                required(summary, "Summary", 2000), sector, stage, required(city, "City", 40), fundingNeeded, createdAt);
         ideas.put(idea.id(), idea);
         log("idea posted " + idea.id() + " [" + sector + "] " + idea.title());
         events.ideaPosted(idea);

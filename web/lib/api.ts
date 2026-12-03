@@ -8,8 +8,9 @@ export type User = { id: string; name: string; role: Role };
 export type Session = { token: string; user: User };
 export type Idea = {
   id: string; founderId: string; founderName: string; title: string; summary: string;
-  sector: string; fundingNeeded: number; createdAt: number;
+  sector: string; stage: string; city: string; fundingNeeded: number; createdAt: number;
 };
+export type NewIdea = Pick<Idea, "title" | "summary" | "sector" | "stage" | "city" | "fundingNeeded">;
 export type Interest = {
   id: string; ideaId: string; ideaTitle: string; investorId: string; investorName: string;
   founderId: string; founderName: string; message: string;
@@ -25,6 +26,14 @@ export const SECTORS: Record<string, { label: string; color: string }> = {
   ecommerce: { label: "E-commerce", color: "#E07A1F" },
   ai: { label: "AI", color: "#0E8A9A" },
   other: { label: "Other", color: "#6B7280" },
+};
+
+/** Ordered from the earliest stage to the most advanced. */
+export const STAGES: Record<string, string> = {
+  idea: "Just an idea",
+  prototype: "Prototype",
+  customers: "First customers",
+  revenue: "Making revenue",
 };
 
 export const money = (n: number) => `${n.toLocaleString("fr-FR")} TND`;
@@ -82,8 +91,7 @@ export const api = {
   register: (name: string, password: string, role: Role) => post<Session>("/register", { name, password, role }),
   login: (name: string, password: string) => post<Session>("/login", { name, password }),
   ideas: (sector?: string) => call<Idea[]>("/ideas" + (sector ? `?sector=${encodeURIComponent(sector)}` : "")),
-  postIdea: (token: string, idea: { title: string; summary: string; sector: string; fundingNeeded: number }) =>
-    post<Idea>("/ideas", idea, token),
+  postIdea: (token: string, idea: NewIdea) => post<Idea>("/ideas", idea, token),
   interest: (token: string, ideaId: string, message: string) =>
     post<Interest>(`/ideas/${ideaId}/interest`, { message }, token),
   interests: (token: string) => call<Interest[]>("/interests", {}, token),

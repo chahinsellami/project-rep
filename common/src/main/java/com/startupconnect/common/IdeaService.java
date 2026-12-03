@@ -22,7 +22,8 @@ public interface IdeaService extends Remote {
 
     User login(String name, String password) throws RemoteException, AppException;
 
-    Idea postIdea(String founderId, String title, String summary, String sector, long fundingNeeded)
+    Idea postIdea(String founderId, String title, String summary, String sector, String stage, String city,
+                  long fundingNeeded)
             throws RemoteException, AppException;
 
     /** @param sector a sector name, or null for every sector */

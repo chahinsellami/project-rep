@@ -32,8 +32,9 @@ class IdeaServiceImplTest {
             assertThrows(AppException.class, () -> s.login("Ali", "wrong"));
             assertEquals(founder, s.login("ali", "pass"));
 
-            Idea idea = s.postIdea(founder.id(), "Title", "Summary", "fintech", 1000);
-            assertThrows(AppException.class, () -> s.postIdea(investor.id(), "T", "S", "fintech", 1));
+            Idea idea = s.postIdea(founder.id(), "Title", "Summary", "fintech", "prototype", "Sfax", 1000);
+            assertThrows(AppException.class, () -> s.postIdea(investor.id(), "T", "S", "fintech", "idea", "Sfax", 1));
+            assertThrows(AppException.class, () -> s.postIdea(founder.id(), "T", "S", "fintech", "unicorn", "Sfax", 1));
             assertEquals(1, s.listIdeas("fintech").size());
             assertEquals(0, s.listIdeas("health").size());
 

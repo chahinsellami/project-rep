@@ -2,7 +2,6 @@ package com.startupconnect.gateway;
 
 import com.startupconnect.common.AppException;
 import com.startupconnect.common.IdeaService;
-import com.startupconnect.common.Messaging;
 import com.startupconnect.common.model.Idea;
 import com.startupconnect.common.model.Interest;
 import com.startupconnect.common.model.Role;
@@ -24,7 +23,7 @@ import java.util.Map;
 public class ApiController {
 
     record Credentials(String name, String password, String role) {}
-    record NewIdea(String title, String summary, String sector, long fundingNeeded) {}
+    record NewIdea(String title, String summary, String sector, String stage, String city, long fundingNeeded) {}
     record InterestRequest(String message) {}
     record Answer(boolean accept) {}
     record Session(String token, User user) {}
@@ -55,10 +54,6 @@ public class ApiController {
         return new Session(auth.open(user), user);
     }
 
-    @GetMapping("/sectors")
-    public List<String> sectors() {
-        return Messaging.SECTORS;
-    }
 
     @GetMapping("/ideas")
     public List<Idea> ideas(@RequestParam(required = false) String sector) throws RemoteException {
@@ -68,7 +63,8 @@ public class ApiController {
     @PostMapping("/ideas")
     public Idea postIdea(@RequestHeader(value = "Authorization", required = false) String token,
                          @RequestBody NewIdea body) throws Exception {
-        return rmi.postIdea(me(token).id(), body.title(), body.summary(), body.sector(), body.fundingNeeded());
+        return rmi.postIdea(me(token).id(), body.title(), body.summary(), body.sector(), body.stage(),
+                body.city(), body.fundingNeeded());
     }
 
     @PostMapping("/ideas/{id}/interest")

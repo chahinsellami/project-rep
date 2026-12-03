@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, money, saveSession, SECTORS, useSession, type Idea, type Interest } from "@/lib/api";
+import { api, money, saveSession, SECTORS, STAGES, useSession, type Idea, type Interest } from "@/lib/api";
 import { useLive, type LiveEvent } from "@/lib/useLive";
 import { IdeaRow } from "@/components/IdeaRow";
 import { ChatPanel, type ChatLine, type Contact } from "@/components/ChatPanel";
@@ -176,7 +176,7 @@ function FounderView({ token, userId, ideas, interests, onChange, toast }: ViewP
 }
 
 function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void }) {
-  const [form, setForm] = useState({ title: "", summary: "", sector: "fintech", funding: "" });
+  const [form, setForm] = useState({ title: "", summary: "", sector: "fintech", stage: "idea", city: "", funding: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -186,8 +186,11 @@ function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      await api.postIdea(token, { title: form.title, summary: form.summary, sector: form.sector, fundingNeeded: Number(form.funding) || 0 });
-      setForm({ title: "", summary: "", sector: form.sector, funding: "" });
+      await api.postIdea(token, {
+        title: form.title, summary: form.summary, sector: form.sector, stage: form.stage, city: form.city,
+        fundingNeeded: Number(form.funding) || 0,
+      });
+      setForm({ ...form, title: "", summary: "", funding: "" });
       onPosted();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
@@ -207,6 +210,14 @@ function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void
           <select className={input} value={form.sector} onChange={set("sector")}>
             {Object.entries(SECTORS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
           </select>
+        </label>
+        <label className="block text-sm font-medium">Stage
+          <select className={input} value={form.stage} onChange={set("stage")}>
+            {Object.entries(STAGES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-medium">City
+          <input className={input} value={form.city} onChange={set("city")} required maxLength={40} placeholder="Sfax" />
         </label>
         <label className="block text-sm font-medium">Funding (TND)
           <input className={input} type="number" min={0} step={1000} value={form.funding} onChange={set("funding")} placeholder="50000" />

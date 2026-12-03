@@ -46,6 +46,8 @@ public class JmsEventPublisher implements EventPublisher, AutoCloseable {
             msg.setString("title", idea.title());
             msg.setString("summary", idea.summary());
             msg.setString("sector", idea.sector());
+            msg.setString("stage", idea.stage());
+            msg.setString("city", idea.city());
             msg.setLong("fundingNeeded", idea.fundingNeeded());
             msg.setLong("createdAt", idea.createdAt());
             producer.send(lookup("dynamicTopics/" + Messaging.ideaTopic(idea.sector())), msg);

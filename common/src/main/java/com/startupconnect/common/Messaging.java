@@ -14,6 +14,9 @@ public final class Messaging {
     public static final List<String> SECTORS =
             List.of("fintech", "health", "edtech", "agritech", "greentech", "ecommerce", "ai", "other");
 
+    /** How far the startup has gone, from a bare idea to a paying business. */
+    public static final List<String> STAGES = List.of("idea", "prototype", "customers", "revenue");
+
     /** One topic per sector, e.g. ideas.fintech. Subscribers can use the wildcard ideas.> */
     public static String ideaTopic(String sector) {
         return "ideas." + sector;
