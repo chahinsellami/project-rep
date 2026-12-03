@@ -38,6 +38,11 @@ export const STAGES: Record<string, string> = {
 
 export const money = (n: number) => `${n.toLocaleString("fr-FR")} TND`;
 
+/** Short form for totals: 1 610 000 becomes "1,6 M TND". */
+export const moneyShort = (n: number) =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M TND`
+    : n >= 10_000 ? `${Math.round(n / 1000)} k TND` : money(n);
+
 export const ago = (t: number) => {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
   if (s < 60) return "just now";

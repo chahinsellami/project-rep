@@ -1,11 +1,15 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, money, saveSession, SECTORS, STAGES, useSession, type Idea, type Interest } from "@/lib/api";
+import {
+  Bell, Check, Hourglass, Inbox, LayoutGrid, Lightbulb, LogOut, MessagesSquare, Plus, Search, Send, Wallet, X,
+} from "lucide-react";
+import { api, money, moneyShort, saveSession, SECTORS, STAGES, useSession, type Idea, type Interest } from "@/lib/api";
 import { useLive, type LiveEvent } from "@/lib/useLive";
-import { IdeaRow } from "@/components/IdeaRow";
+import { IdeaCard } from "@/components/IdeaCard";
 import { ChatPanel, type ChatLine, type Contact } from "@/components/ChatPanel";
+import { Avatar, Logo, StatusBadge, ui } from "@/components/ui";
 
 type Toast = { id: number; text: string };
 
@@ -73,7 +77,7 @@ export default function Dashboard() {
   const { sendChat } = useLive(session?.token, onEvent);
 
   const send = (to: string, text: string) => {
-    if (!sendChat(to, text)) { toast("You're offline. Reconnecting…"); return false; }
+    if (!sendChat(to, text)) { toast("You're offline. Reconnectingâ€¦"); return false; }
     setLines(l => ({ ...l, [to]: [...(l[to] ?? []), { from: "me", text, at: Date.now() }] }));
     return true;
   };
@@ -90,41 +94,105 @@ export default function Dashboard() {
 
   if (!session) return null;
   const { user, token } = session;
+  const founder = user.role === "FOUNDER";
+  const chat = (
+    <ChatPanel contacts={contacts} lines={lines} unread={unread} onSend={send}
+               onOpen={id => setUnread(u => ({ ...u, [id]: 0 }))} />
+  );
 
   return (
     <div className="min-h-screen">
-      <header className="bg-sea text-white">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 py-4 flex items-center gap-4">
-          <p className="font-display text-xl font-semibold">StartupConnect</p>
-          <span className="ml-auto text-sm">
-            {user.name}, {user.role === "FOUNDER" ? "founder" : "investor"}
-          </span>
-          <button onClick={signOut} className="text-sm underline underline-offset-4 text-white/80 hover:text-white">Sign out</button>
+      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 h-16 flex items-center gap-4">
+          <Logo />
+          <div className="ml-auto flex items-center gap-3">
+            <span className="hidden sm:inline-flex rounded-full bg-sea-tint px-2.5 py-1 text-xs font-semibold text-sea">
+              {founder ? "Founder" : "Investor"}
+            </span>
+            <span className="flex items-center gap-2.5 text-sm font-medium">
+              <Avatar name={user.name} size={32} />
+              <span className="hidden sm:inline">{user.name}</span>
+            </span>
+            <button onClick={signOut} className={`${ui.btn} ${ui.ghost} px-2.5`} aria-label="Sign out" title="Sign out">
+              <LogOut aria-hidden className="size-5" />
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-5 sm:px-8 py-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0">
-          {user.role === "FOUNDER"
-            ? <FounderView token={token} userId={user.id} ideas={ideas} interests={interests} onChange={refresh} toast={toast} />
-            : <InvestorView token={token} ideas={ideas} fresh={fresh} interests={interests} onChange={refresh} toast={toast} />}
-        </div>
-        <ChatPanel contacts={contacts} lines={lines} unread={unread} onSend={send}
-                   onOpen={id => setUnread(u => ({ ...u, [id]: 0 }))} />
+      <main className="mx-auto max-w-7xl px-5 sm:px-8 py-8">
+        {founder
+          ? <FounderView token={token} userId={user.id} name={user.name} ideas={ideas} interests={interests}
+                         onChange={refresh} toast={toast} chat={chat} />
+          : <InvestorView token={token} name={user.name} ideas={ideas} fresh={fresh} interests={interests}
+                          onChange={refresh} toast={toast} chat={chat} />}
       </main>
 
-      <div className="fixed bottom-4 right-4 left-4 sm:left-auto space-y-2 z-10" aria-live="polite">
+      <div className="fixed bottom-5 right-5 left-5 sm:left-auto z-30 space-y-2" aria-live="polite">
         {toasts.map(t => (
-          <p key={t.id} className="sm:max-w-sm rounded-lg bg-ink text-white px-4 py-3 text-sm shadow-lg border-l-4 border-sun">{t.text}</p>
+          <div key={t.id} className="toast-in flex items-start gap-3 sm:w-96 rounded-xl border border-line bg-white p-4 text-sm shadow-raised">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sun-tint text-[#7a5300]"><Bell aria-hidden className="size-4" /></span>
+            <p className="pt-1.5">{t.text}</p>
+          </div>
         ))}
       </div>
     </div>
   );
 }
 
-type ViewProps = { token: string; ideas: Idea[]; interests: Interest[]; onChange: () => void; toast: (t: string) => void };
+type ViewProps = {
+  token: string; name: string; ideas: Idea[]; interests: Interest[];
+  onChange: () => void; toast: (t: string) => void; chat: React.ReactNode;
+};
 
-function FounderView({ token, userId, ideas, interests, onChange, toast }: ViewProps & { userId: string }) {
+function greeting(name: string) {
+  const h = new Date().getHours();
+  return `${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${name}`;
+}
+
+function PageTitle({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="font-display text-3xl font-bold tracking-tight">{title}</h1>
+        <p className="mt-1 text-muted">{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+type Stat = { icon: React.ElementType; value: string; label: string };
+
+function Stats({ items }: { items: Stat[] }) {
+  return (
+    <dl className="mt-7 grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {items.map(({ icon: Icon, value, label }) => (
+        <div key={label} className={`${ui.card} p-4 sm:p-5 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4`}>
+          <span className="grid size-10 sm:size-11 shrink-0 place-items-center rounded-lg bg-sea-tint text-sea"><Icon aria-hidden className="size-5" /></span>
+          <div className="min-w-0">
+            <dd className="font-display text-xl sm:text-2xl font-bold tabular-nums leading-tight whitespace-nowrap">{value}</dd>
+            <dt className="text-sm text-muted leading-snug">{label}</dt>
+          </div>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function SectionTitle({ children, count }: { children: React.ReactNode; count?: number }) {
+  return (
+    <h2 className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight">
+      {children}
+      {count !== undefined && <span className="rounded-full bg-line px-2 py-0.5 text-xs font-semibold text-muted">{count}</span>}
+    </h2>
+  );
+}
+
+/* ----------------------------------------------------------------------------- Founder */
+
+function FounderView({ token, userId, name, ideas, interests, onChange, toast, chat }: ViewProps & { userId: string }) {
+  const [showForm, setShowForm] = useState(false);
   const mine = ideas.filter(i => i.founderId === userId);
   const pending = interests.filter(i => i.status === "PENDING");
   const answered = interests.filter(i => i.status !== "PENDING");
@@ -135,95 +203,126 @@ function FounderView({ token, userId, ideas, interests, onChange, toast }: ViewP
   }
 
   return (
-    <div className="space-y-8">
-      <Summary items={[
-        [String(mine.length), mine.length === 1 ? "idea posted" : "ideas posted"],
-        [money(mine.reduce((s, i) => s + i.fundingNeeded, 0)), "asked in total"],
-        [String(interests.length), interests.length === 1 ? "request received" : "requests received"],
-        [String(accepted), accepted === 1 ? "conversation open" : "conversations open"],
+    <>
+      <PageTitle
+        title={greeting(name)}
+        subtitle={pending.length > 0
+          ? `${pending.length} ${pending.length === 1 ? "investor is" : "investors are"} waiting for your answer.`
+          : "Post ideas, answer investors and chat with the ones you accept."}
+        action={
+          <button onClick={() => setShowForm(s => !s)} className={`${ui.btn} ${showForm ? ui.secondary : ui.primary}`} aria-expanded={showForm}>
+            {showForm ? <><X aria-hidden className="size-4" /> Close</> : <><Plus aria-hidden className="size-4" /> New idea</>}
+          </button>
+        }
+      />
+      <Stats items={[
+        { icon: Lightbulb, value: String(mine.length), label: mine.length === 1 ? "Idea posted" : "Ideas posted" },
+        { icon: Wallet, value: moneyShort(mine.reduce((s, i) => s + i.fundingNeeded, 0)), label: "Asked in total" },
+        { icon: Inbox, value: String(interests.length), label: interests.length === 1 ? "Request received" : "Requests received" },
+        { icon: MessagesSquare, value: String(accepted), label: accepted === 1 ? "Conversation open" : "Conversations open" },
       ]} />
-    <div className="grid gap-10 xl:grid-cols-[340px_minmax(0,1fr)]">
-      <div className="space-y-6 h-fit">
-        <PostIdeaForm token={token} onPosted={onChange} />
-        <PitchTips />
-      </div>
 
-      <div className="space-y-10 min-w-0">
-        <section>
-          <h2 className="font-display text-2xl font-semibold">Requests from investors</h2>
-          {pending.length === 0 && <p className="mt-2 text-muted">When an investor is interested in one of your ideas, their request shows up here.</p>}
-          <ul className="mt-4 space-y-3">
-            {pending.map(i => (
-              <li key={i.id} className="rounded-lg border border-line bg-white p-4">
-                <p><span className="font-semibold">{i.investorName}</span> is interested in <span className="font-semibold">{i.ideaTitle}</span></p>
-                {i.message && <blockquote className="mt-2 border-l-2 border-line pl-3 text-muted">{i.message}</blockquote>}
-                <div className="mt-3 flex gap-2">
-                  <button onClick={() => respond(i.id, true)} className="rounded-md bg-sea px-4 py-2 text-sm font-medium text-white hover:bg-sea-deep">Accept and chat</button>
-                  <button onClick={() => respond(i.id, false)} className="rounded-md border border-line px-4 py-2 text-sm font-medium hover:border-ink">Decline</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {answered.length > 0 && (
-            <ul className="mt-4 space-y-1 text-sm text-muted">
-              {answered.map(i => (
-                <li key={i.id}>
-                  {i.investorName}, {i.ideaTitle}:{" "}
-                  <span className={i.status === "ACCEPTED" ? "text-olive font-medium" : ""}>{i.status === "ACCEPTED" ? "accepted" : "declined"}</span>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-10 min-w-0">
+          {showForm && <PostIdeaForm token={token} onPosted={() => { setShowForm(false); toast("Idea posted. Investors following its sector were notified."); onChange(); }} />}
+
+          <section>
+            <SectionTitle count={pending.length}>Requests from investors</SectionTitle>
+            {pending.length === 0 && (
+              <div className={`${ui.card} mt-4 p-6 flex items-center gap-4 text-muted`}>
+                <Inbox aria-hidden className="size-6 shrink-0" />
+                <p>No request waiting. When an investor is interested in one of your ideas, it shows up here.</p>
+              </div>
+            )}
+            <ul className="mt-4 space-y-3">
+              {pending.map(i => (
+                <li key={i.id} className={`${ui.card} p-5`}>
+                  <div className="flex flex-wrap items-start gap-4">
+                    <Avatar name={i.investorName} size={40} />
+                    <div className="flex-1 min-w-[12rem]">
+                      <p><span className="font-semibold">{i.investorName}</span> <span className="text-muted">is interested in</span> <span className="font-semibold">{i.ideaTitle}</span></p>
+                      {i.message && <p className="mt-2 rounded-lg bg-wash px-3.5 py-2.5 text-[15px] text-ink">{i.message}</p>}
+                    </div>
+                    <div className="flex gap-2 w-full sm:w-auto">
+                      <button onClick={() => respond(i.id, true)} className={`${ui.btn} ${ui.primary} flex-1 sm:flex-none`}>
+                        <Check aria-hidden className="size-4" /> Accept
+                      </button>
+                      <button onClick={() => respond(i.id, false)} className={`${ui.btn} ${ui.secondary} flex-1 sm:flex-none`}>
+                        Decline
+                      </button>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+            {answered.length > 0 && (
+              <ul className={`${ui.card} mt-4 divide-y divide-line`}>
+                {answered.map(i => (
+                  <li key={i.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                    <Avatar name={i.investorName} size={28} />
+                    <span className="flex-1"><span className="font-medium">{i.investorName}</span> <span className="text-muted">about {i.ideaTitle}</span></span>
+                    <StatusBadge status={i.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        <section>
-          <h2 className="font-display text-2xl font-semibold">Your ideas</h2>
-          {mine.length === 0 && <p className="mt-2 text-muted">You haven&apos;t posted an idea yet. Investors following its sector are notified as soon as you post.</p>}
-          <div className="mt-4 space-y-3">
-            {mine.map(idea => {
-              const reqs = interests.filter(r => r.ideaId === idea.id);
-              const ok = reqs.filter(r => r.status === "ACCEPTED").length;
-              return (
-                <IdeaRow key={idea.id} idea={idea}>
-                  <p className="mt-3 text-sm font-medium">
-                    {reqs.length === 0 ? <span className="text-muted">No requests yet</span>
-                      : <>{reqs.length} {reqs.length === 1 ? "request" : "requests"}{ok > 0 && <span className="text-olive">, {ok} accepted</span>}</>}
-                  </p>
-                </IdeaRow>
-              );
-            })}
-          </div>
-        </section>
-      </div>
-    </div>
-    </div>
-  );
-}
-
-/** One line of key figures at the top of a dashboard. */
-function Summary({ items }: { items: [string, string][] }) {
-  return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-3 border-b border-line pb-6">
-      {items.map(([value, label]) => (
-        <div key={label} className="flex items-baseline gap-2">
-          <dt className="sr-only">{label}</dt>
-          <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
-          <span aria-hidden className="text-muted">{label}</span>
+          <section>
+            <SectionTitle count={mine.length}>Your ideas</SectionTitle>
+            {mine.length === 0 && (
+              <div className={`${ui.card} mt-4 p-8 text-center`}>
+                <Lightbulb aria-hidden className="mx-auto size-8 text-sea" />
+                <p className="mt-3 font-semibold">You haven&apos;t posted an idea yet</p>
+                <p className="mt-1 text-muted">Investors following its sector are notified the moment you post.</p>
+                <button onClick={() => setShowForm(true)} className={`${ui.btn} ${ui.primary} mt-5`}><Plus aria-hidden className="size-4" /> Post your first idea</button>
+              </div>
+            )}
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
+              {mine.map(idea => {
+                const reqs = interests.filter(r => r.ideaId === idea.id);
+                const ok = reqs.filter(r => r.status === "ACCEPTED").length;
+                return (
+                  <IdeaCard key={idea.id} idea={idea} compact>
+                    <span className="text-sm font-medium">
+                      {reqs.length === 0 ? <span className="text-muted">No requests yet</span>
+                        : <>{reqs.length} {reqs.length === 1 ? "request" : "requests"}{ok > 0 && <span className="text-ok">, {ok} accepted</span>}</>}
+                    </span>
+                  </IdeaCard>
+                );
+              })}
+            </div>
+          </section>
         </div>
-      ))}
-    </dl>
+
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          {chat}
+          <PitchTips />
+        </aside>
+      </div>
+    </>
   );
 }
 
 function PitchTips() {
+  const tips = [
+    ["The problem first.", "Who has it, and how they cope today."],
+    ["Proof it works.", "A prototype, a pilot, first customers: say so and pick the right stage."],
+    ["A realistic amount.", "Ask for what the next 12 to 18 months need, not a round number."],
+    ["Where you are.", "Investors often prefer startups they can visit, so fill in your city."],
+  ];
   return (
-    <section className="rounded-xl border border-line p-5">
-      <h2 className="font-display text-lg font-semibold">What investors look for</h2>
-      <ul className="mt-3 space-y-2.5 text-sm text-muted leading-relaxed list-disc pl-4">
-        <li><span className="text-ink font-medium">The problem first.</span> Who has it, and how they cope today.</li>
-        <li><span className="text-ink font-medium">Proof it works.</span> A prototype, a pilot, first customers: say so and pick the right stage.</li>
-        <li><span className="text-ink font-medium">A realistic amount.</span> Ask for what the next 12 to 18 months need, not a round number.</li>
-        <li><span className="text-ink font-medium">Where you are.</span> Investors often prefer startups they can visit, so fill in your city.</li>
+    <section className={`${ui.card} p-5`}>
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <Lightbulb aria-hidden className="size-5 text-sea" /> What investors look for
+      </h2>
+      <ul className="mt-4 space-y-3 text-sm leading-relaxed">
+        {tips.map(([title, text]) => (
+          <li key={title} className="flex gap-2.5">
+            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />
+            <span><span className="font-semibold">{title}</span> <span className="text-muted">{text}</span></span>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -244,48 +343,59 @@ function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void
         title: form.title, summary: form.summary, sector: form.sector, stage: form.stage, city: form.city,
         fundingNeeded: Number(form.funding) || 0,
       });
-      setForm({ ...form, title: "", summary: "", funding: "" });
       onPosted();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
 
-  const input = "mt-1.5 w-full rounded-md border border-line bg-white px-3 py-2 focus:border-sea";
   return (
-    <form onSubmit={submit} className="rounded-xl bg-white border border-line p-5">
-      <h2 className="font-display text-2xl font-semibold">Post an idea</h2>
-      <label className="block mt-4 text-sm font-medium">Name of the idea
-        <input className={input} value={form.title} onChange={set("title")} required maxLength={100} />
-      </label>
-      <label className="block mt-4 text-sm font-medium">What it does, in a few sentences
-        <textarea className={`${input} min-h-28`} value={form.summary} onChange={set("summary")} required maxLength={2000} />
-      </label>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <label className="block text-sm font-medium">Sector
-          <select className={input} value={form.sector} onChange={set("sector")}>
+    <form onSubmit={submit} className={`${ui.card} p-6`}>
+      <h2 className="font-display text-xl font-semibold tracking-tight">Post a new idea</h2>
+      <p className="mt-1 text-sm text-muted">Investors who follow the sector get it instantly.</p>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <label className={`${ui.label} sm:col-span-2`}>Name of the idea
+          <input className={ui.input} value={form.title} onChange={set("title")} required maxLength={100} autoFocus />
+        </label>
+        <label className={`${ui.label} sm:col-span-2`}>What it does
+          <textarea className={`${ui.input} min-h-28 resize-y`} value={form.summary} onChange={set("summary")} required maxLength={2000}
+                    placeholder="The problem, who has it, and how your idea solves it." />
+        </label>
+        <label className={ui.label}>Sector
+          <select className={ui.input} value={form.sector} onChange={set("sector")}>
             {Object.entries(SECTORS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
           </select>
         </label>
-        <label className="block text-sm font-medium">Stage
-          <select className={input} value={form.stage} onChange={set("stage")}>
+        <label className={ui.label}>Stage
+          <select className={ui.input} value={form.stage} onChange={set("stage")}>
             {Object.entries(STAGES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
-        <label className="block text-sm font-medium">City
-          <input className={input} value={form.city} onChange={set("city")} required maxLength={40} placeholder="Sfax" />
+        <label className={ui.label}>City
+          <input className={ui.input} value={form.city} onChange={set("city")} required maxLength={40} placeholder="Sfax" />
         </label>
-        <label className="block text-sm font-medium">Funding (TND)
-          <input className={input} type="number" min={0} step={1000} value={form.funding} onChange={set("funding")} placeholder="50000" />
+        <label className={ui.label}>Funding needed (TND)
+          <input className={ui.input} type="number" min={0} step={1000} value={form.funding} onChange={set("funding")} placeholder="50000" />
         </label>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-      <button disabled={busy} className="mt-5 w-full rounded-md bg-sea py-2.5 font-medium text-white hover:bg-sea-deep disabled:opacity-60">
-        {busy ? "Posting…" : "Post idea"}
-      </button>
+      {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
+      <div className="mt-6 flex justify-end">
+        <button disabled={busy} className={`${ui.btn} ${ui.primary}`}>
+          <Send aria-hidden className="size-4" /> {busy ? "Postingâ€¦" : "Post idea"}
+        </button>
+      </div>
     </form>
   );
 }
 
-function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewProps & { fresh: Set<string> }) {
+/* ---------------------------------------------------------------------------- Investor */
+
+const STAGE_RANK = Object.keys(STAGES);
+const SORTS = {
+  newest: { label: "Newest", compare: (a: Idea, b: Idea) => b.createdAt - a.createdAt },
+  funding: { label: "Most funding asked", compare: (a: Idea, b: Idea) => b.fundingNeeded - a.fundingNeeded },
+  stage: { label: "Most advanced", compare: (a: Idea, b: Idea) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage) },
+};
+
+function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, chat }: ViewProps & { fresh: Set<string> }) {
   const [followed, setFollowed] = useState<Set<string>>(new Set());
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -312,113 +422,118 @@ function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewP
   }
 
   return (
-    <section className="space-y-8">
-      <Summary items={[
-        [String(ideas.length), ideas.length === 1 ? "idea on the platform" : "ideas on the platform"],
-        [String(interests.length), interests.length === 1 ? "request sent" : "requests sent"],
-        [String(waiting), "waiting for an answer"],
-        [String(accepted), accepted === 1 ? "conversation open" : "conversations open"],
+    <>
+      <PageTitle title={greeting(name)} subtitle="Follow the sectors you invest in. New ideas appear here as soon as they are posted." />
+      <Stats items={[
+        { icon: LayoutGrid, value: String(ideas.length), label: "Ideas on the platform" },
+        { icon: Send, value: String(interests.length), label: interests.length === 1 ? "Request sent" : "Requests sent" },
+        { icon: Hourglass, value: String(waiting), label: "Waiting for an answer" },
+        { icon: MessagesSquare, value: String(accepted), label: accepted === 1 ? "Conversation open" : "Conversations open" },
       ]} />
 
-      {interests.length > 0 && (
-        <div>
-          <h2 className="font-display text-xl font-semibold">Your requests</h2>
-          <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
-            {interests.map(r => (
-              <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                <span><span className="font-medium">{r.ideaTitle}</span> <span className="text-muted">by {r.founderName}</span></span>
-                <span className={r.status === "ACCEPTED" ? "text-olive font-medium" : "text-muted"}>
-                  {r.status === "PENDING" ? "Waiting for the founder" : r.status === "ACCEPTED" ? "Accepted, chat open" : "Declined"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="min-w-0">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <SectionTitle count={shown.length}>Ideas looking for funding</SectionTitle>
+            <p className="text-sm text-muted">{money(shown.reduce((s, i) => s + i.fundingNeeded, 0))} asked in total</p>
+          </div>
 
-      <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="font-display text-3xl font-semibold">Ideas looking for funding</h2>
-        <p className="text-sm text-muted">{shown.length} {shown.length === 1 ? "idea" : "ideas"}, {money(shown.reduce((s, i) => s + i.fundingNeeded, 0))} asked in total</p>
-      </div>
-
-      <div className="mt-5 flex flex-col sm:flex-row gap-3">
-        <label className="flex-1">
-          <span className="sr-only">Search ideas</span>
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-                 placeholder="Search by name, description, city or founder"
-                 className="w-full rounded-md border border-line bg-white px-3 py-2.5 focus:border-sea" />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Sort by
-          <select value={sort} onChange={e => setSort(e.target.value as keyof typeof SORTS)}
-                  className="rounded-md border border-line bg-white px-3 py-2.5 text-ink focus:border-sea">
-            {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
-          </select>
-        </label>
-      </div>
-
-      <div className="mt-5" role="group" aria-label="Sectors you follow">
-        <p className="text-sm text-muted">Follow sectors to filter the feed. Leave all off to see everything.</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {Object.entries(SECTORS).map(([k, s]) => {
-            const on = followed.has(k);
-            return (
-              <button key={k} onClick={() => toggle(k)} aria-pressed={on}
-                      className="rounded-full border px-3 py-1.5 text-sm font-medium transition-colors"
-                      style={on ? { background: s.color, borderColor: s.color, color: "white" } : { borderColor: "var(--color-line)", background: "white" }}>
-                {s.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-6 space-y-3">
-        {shown.length === 0 && (
-          <p className="text-muted">
-            {q ? `No idea matches "${query.trim()}".` : "No ideas in these sectors yet. New ones appear here the moment they're posted."}
-          </p>
-        )}
-        {shown.map(i => {
-          const status = requested.get(i.id);
-          return (
-            <IdeaRow key={i.id} idea={i} fresh={fresh.has(i.id)}>
-              <div className="mt-3">
-                {status ? (
-                  <p className={`text-sm font-medium ${status === "ACCEPTED" ? "text-olive" : "text-muted"}`}>
-                    {status === "PENDING" ? "Request sent, waiting for the founder" : status === "ACCEPTED" ? "Accepted: open the conversation on the right" : "The founder declined"}
-                  </p>
-                ) : openFor === i.id ? (
-                  <form onSubmit={e => { e.preventDefault(); contact(i.id); }} className="flex flex-col sm:flex-row gap-2">
-                    <label className="sr-only" htmlFor={`msg-${i.id}`}>Message to {i.founderName}</label>
-                    <input id={`msg-${i.id}`} autoFocus value={message} onChange={e => setMessage(e.target.value)} maxLength={1000}
-                           placeholder={`A short note to ${i.founderName} (optional)`}
-                           className="flex-1 rounded-md border border-line px-3 py-2 text-sm focus:border-sea" />
-                    <div className="flex gap-2">
-                      <button className="rounded-md bg-sea px-4 py-2 text-sm font-medium text-white hover:bg-sea-deep">Send request</button>
-                      <button type="button" onClick={() => setOpenFor(null)} className="rounded-md px-3 py-2 text-sm text-muted hover:text-ink">Cancel</button>
-                    </div>
-                  </form>
-                ) : (
-                  <button onClick={() => { setOpenFor(i.id); setMessage(""); }}
-                          className="rounded-md border border-sea px-4 py-2 text-sm font-medium text-sea hover:bg-sea hover:text-white">
-                    Contact founder
+          <div className={`${ui.card} mt-4 p-4`}>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <label className="relative flex-1">
+                <span className="sr-only">Search ideas</span>
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 mt-[3px] -translate-y-1/2 size-4 text-muted" />
+                <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+                       placeholder="Search by name, description, city or founder" className={`${ui.input} pl-9`} />
+              </label>
+              <label className="sm:w-52">
+                <span className="sr-only">Sort by</span>
+                <select value={sort} onChange={e => setSort(e.target.value as keyof typeof SORTS)} className={ui.input}>
+                  {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Sectors you follow">
+              <span className="mr-1 text-sm text-muted">Sectors:</span>
+              {Object.entries(SECTORS).map(([k, s]) => {
+                const on = followed.has(k);
+                return (
+                  <button key={k} onClick={() => toggle(k)} aria-pressed={on}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white hover:border-ink"}`}>
+                    <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
+                    {s.label}
                   </button>
-                )}
+                );
+              })}
+              {followed.size > 0 && (
+                <button onClick={() => setFollowed(new Set())} className="text-sm font-medium text-sea underline underline-offset-4 ml-1">Show all</button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {shown.length === 0 && (
+              <div className={`${ui.card} p-8 text-center text-muted`}>
+                <Search aria-hidden className="mx-auto size-7" />
+                <p className="mt-3">
+                  {q ? `No idea matches "${query.trim()}".` : "No ideas in these sectors yet. New ones appear here the moment they're posted."}
+                </p>
               </div>
-            </IdeaRow>
-          );
-        })}
+            )}
+            {shown.map(i => {
+              const status = requested.get(i.id);
+              const open = openFor === i.id && !status;
+              return (
+                <IdeaCard key={i.id} idea={i} fresh={fresh.has(i.id)}
+                          below={open && (
+                            <form onSubmit={e => { e.preventDefault(); contact(i.id); }} className="mt-4 rounded-lg bg-wash p-4">
+                              <label className={ui.label} htmlFor={`msg-${i.id}`}>A short note to {i.founderName} <span className="font-normal text-muted">(optional)</span></label>
+                              <textarea id={`msg-${i.id}`} autoFocus value={message} onChange={e => setMessage(e.target.value)} maxLength={1000}
+                                        placeholder="Why this idea interests you, and what you would like to know."
+                                        className={`${ui.input} min-h-20 resize-y`} />
+                              <div className="mt-3 flex justify-end gap-2">
+                                <button type="button" onClick={() => setOpenFor(null)} className={`${ui.btn} ${ui.ghost}`}>Cancel</button>
+                                <button className={`${ui.btn} ${ui.primary}`}><Send aria-hidden className="size-4" /> Send request</button>
+                              </div>
+                            </form>
+                          )}>
+                  {status ? <StatusBadge status={status} />
+                    : !open && (
+                      <button onClick={() => { setOpenFor(i.id); setMessage(""); }} className={`${ui.btn} ${ui.primary} py-2`}>
+                        Contact founder
+                      </button>
+                    )}
+                </IdeaCard>
+              );
+            })}
+          </div>
+        </section>
+
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          {chat}
+          <section className={`${ui.card}`}>
+            <h2 className="flex items-center gap-2 px-5 pt-5 font-display text-lg font-semibold">
+              <Send aria-hidden className="size-5 text-sea" /> Your requests
+            </h2>
+            {interests.length === 0
+              ? <p className="px-5 pt-2 pb-5 text-sm text-muted">Requests you send to founders are listed here with their answer.</p>
+              : (
+                <ul className="mt-3 divide-y divide-line border-t border-line">
+                  {interests.map(r => (
+                    <li key={r.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                      <Avatar name={r.founderName} size={28} />
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-medium truncate">{r.ideaTitle}</span>
+                        <span className="block text-muted truncate">{r.founderName}</span>
+                      </span>
+                      <StatusBadge status={r.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </section>
+        </aside>
       </div>
-      </div>
-    </section>
+    </>
   );
 }
-
-const STAGE_RANK = Object.keys(STAGES);
-const SORTS = {
-  newest: { label: "Newest", compare: (a: Idea, b: Idea) => b.createdAt - a.createdAt },
-  funding: { label: "Most funding asked", compare: (a: Idea, b: Idea) => b.fundingNeeded - a.fundingNeeded },
-  stage: { label: "Most advanced", compare: (a: Idea, b: Idea) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage) },
-};
