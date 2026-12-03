@@ -3,12 +3,14 @@ package com.startupconnect.server;
 import com.startupconnect.common.IdeaService;
 import com.startupconnect.common.Messaging;
 import com.startupconnect.common.model.Idea;
+import com.startupconnect.common.model.Interest;
 import com.startupconnect.common.model.Role;
 import com.startupconnect.common.model.User;
 import org.apache.activemq.broker.BrokerService;
 
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Starts the JMS broker (ActiveMQ, embedded), the JMS publisher and the RMI service.
@@ -29,8 +31,19 @@ public class RmiServerMain {
         }
 
         JmsEventPublisher publisher = new JmsEventPublisher();
-        IdeaServiceImpl service = new IdeaServiceImpl(publisher);
+        // Demo data must not send notifications: users would get toasts about requests already answered.
+        AtomicBoolean seeding = new AtomicBoolean(true);
+        IdeaServiceImpl service = new IdeaServiceImpl(new EventPublisher() {
+            public void ideaPosted(Idea idea) {
+                if (!seeding.get()) publisher.ideaPosted(idea);
+            }
+
+            public void notifyUser(String userId, String type, Interest interest) {
+                if (!seeding.get()) publisher.notifyUser(userId, type, interest);
+            }
+        });
         seedDemoData(service);
+        seeding.set(false);
 
         Registry registry = LocateRegistry.createRegistry(IdeaService.REGISTRY_PORT);
         registry.rebind(IdeaService.BINDING_NAME, service);

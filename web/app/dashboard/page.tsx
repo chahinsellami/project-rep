@@ -128,14 +128,25 @@ function FounderView({ token, userId, ideas, interests, onChange, toast }: ViewP
   const mine = ideas.filter(i => i.founderId === userId);
   const pending = interests.filter(i => i.status === "PENDING");
   const answered = interests.filter(i => i.status !== "PENDING");
+  const accepted = interests.filter(i => i.status === "ACCEPTED").length;
 
   async function respond(id: string, accept: boolean) {
     try { await api.respond(token, id, accept); onChange(); } catch (e) { toast((e as Error).message); }
   }
 
   return (
+    <div className="space-y-8">
+      <Summary items={[
+        [String(mine.length), mine.length === 1 ? "idea posted" : "ideas posted"],
+        [money(mine.reduce((s, i) => s + i.fundingNeeded, 0)), "asked in total"],
+        [String(interests.length), interests.length === 1 ? "request received" : "requests received"],
+        [String(accepted), accepted === 1 ? "conversation open" : "conversations open"],
+      ]} />
     <div className="grid gap-10 xl:grid-cols-[340px_minmax(0,1fr)]">
-      <PostIdeaForm token={token} onPosted={onChange} />
+      <div className="space-y-6 h-fit">
+        <PostIdeaForm token={token} onPosted={onChange} />
+        <PitchTips />
+      </div>
 
       <div className="space-y-10 min-w-0">
         <section>
@@ -168,10 +179,53 @@ function FounderView({ token, userId, ideas, interests, onChange, toast }: ViewP
         <section>
           <h2 className="font-display text-2xl font-semibold">Your ideas</h2>
           {mine.length === 0 && <p className="mt-2 text-muted">You haven&apos;t posted an idea yet. Investors following its sector are notified as soon as you post.</p>}
-          <div className="mt-4 space-y-3">{mine.map(i => <IdeaRow key={i.id} idea={i} />)}</div>
+          <div className="mt-4 space-y-3">
+            {mine.map(idea => {
+              const reqs = interests.filter(r => r.ideaId === idea.id);
+              const ok = reqs.filter(r => r.status === "ACCEPTED").length;
+              return (
+                <IdeaRow key={idea.id} idea={idea}>
+                  <p className="mt-3 text-sm font-medium">
+                    {reqs.length === 0 ? <span className="text-muted">No requests yet</span>
+                      : <>{reqs.length} {reqs.length === 1 ? "request" : "requests"}{ok > 0 && <span className="text-olive">, {ok} accepted</span>}</>}
+                  </p>
+                </IdeaRow>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>
+    </div>
+  );
+}
+
+/** One line of key figures at the top of a dashboard. */
+function Summary({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="flex flex-wrap gap-x-10 gap-y-3 border-b border-line pb-6">
+      {items.map(([value, label]) => (
+        <div key={label} className="flex items-baseline gap-2">
+          <dt className="sr-only">{label}</dt>
+          <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
+          <span aria-hidden className="text-muted">{label}</span>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function PitchTips() {
+  return (
+    <section className="rounded-xl border border-line p-5">
+      <h2 className="font-display text-lg font-semibold">What investors look for</h2>
+      <ul className="mt-3 space-y-2.5 text-sm text-muted leading-relaxed list-disc pl-4">
+        <li><span className="text-ink font-medium">The problem first.</span> Who has it, and how they cope today.</li>
+        <li><span className="text-ink font-medium">Proof it works.</span> A prototype, a pilot, first customers: say so and pick the right stage.</li>
+        <li><span className="text-ink font-medium">A realistic amount.</span> Ask for what the next 12 to 18 months need, not a round number.</li>
+        <li><span className="text-ink font-medium">Where you are.</span> Investors often prefer startups they can visit, so fill in your city.</li>
+      </ul>
+    </section>
   );
 }
 
@@ -197,7 +251,7 @@ function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void
 
   const input = "mt-1.5 w-full rounded-md border border-line bg-white px-3 py-2 focus:border-sea";
   return (
-    <form onSubmit={submit} className="rounded-xl bg-white border border-line p-5 h-fit xl:sticky xl:top-6">
+    <form onSubmit={submit} className="rounded-xl bg-white border border-line p-5">
       <h2 className="font-display text-2xl font-semibold">Post an idea</h2>
       <label className="block mt-4 text-sm font-medium">Name of the idea
         <input className={input} value={form.title} onChange={set("title")} required maxLength={100} />
@@ -235,8 +289,16 @@ function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewP
   const [followed, setFollowed] = useState<Set<string>>(new Set());
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const shown = followed.size === 0 ? ideas : ideas.filter(i => followed.has(i.sector));
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<keyof typeof SORTS>("newest");
+  const q = query.trim().toLowerCase();
+  const shown = ideas
+    .filter(i => followed.size === 0 || followed.has(i.sector))
+    .filter(i => !q || [i.title, i.summary, i.city, i.founderName].some(f => f?.toLowerCase().includes(q)))
+    .sort(SORTS[sort].compare);
   const requested = new Map(interests.map(i => [i.ideaId, i.status]));
+  const waiting = interests.filter(i => i.status === "PENDING").length;
+  const accepted = interests.filter(i => i.status === "ACCEPTED").length;
 
   const toggle = (k: string) => setFollowed(f => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
@@ -250,10 +312,50 @@ function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewP
   }
 
   return (
-    <section>
+    <section className="space-y-8">
+      <Summary items={[
+        [String(ideas.length), ideas.length === 1 ? "idea on the platform" : "ideas on the platform"],
+        [String(interests.length), interests.length === 1 ? "request sent" : "requests sent"],
+        [String(waiting), "waiting for an answer"],
+        [String(accepted), accepted === 1 ? "conversation open" : "conversations open"],
+      ]} />
+
+      {interests.length > 0 && (
+        <div>
+          <h2 className="font-display text-xl font-semibold">Your requests</h2>
+          <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
+            {interests.map(r => (
+              <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                <span><span className="font-medium">{r.ideaTitle}</span> <span className="text-muted">by {r.founderName}</span></span>
+                <span className={r.status === "ACCEPTED" ? "text-olive font-medium" : "text-muted"}>
+                  {r.status === "PENDING" ? "Waiting for the founder" : r.status === "ACCEPTED" ? "Accepted, chat open" : "Declined"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="font-display text-3xl font-semibold">Ideas looking for funding</h2>
         <p className="text-sm text-muted">{shown.length} {shown.length === 1 ? "idea" : "ideas"}, {money(shown.reduce((s, i) => s + i.fundingNeeded, 0))} asked in total</p>
+      </div>
+
+      <div className="mt-5 flex flex-col sm:flex-row gap-3">
+        <label className="flex-1">
+          <span className="sr-only">Search ideas</span>
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+                 placeholder="Search by name, description, city or founder"
+                 className="w-full rounded-md border border-line bg-white px-3 py-2.5 focus:border-sea" />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-muted">
+          Sort by
+          <select value={sort} onChange={e => setSort(e.target.value as keyof typeof SORTS)}
+                  className="rounded-md border border-line bg-white px-3 py-2.5 text-ink focus:border-sea">
+            {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+          </select>
+        </label>
       </div>
 
       <div className="mt-5" role="group" aria-label="Sectors you follow">
@@ -273,7 +375,11 @@ function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewP
       </div>
 
       <div className="mt-6 space-y-3">
-        {shown.length === 0 && <p className="text-muted">No ideas in these sectors yet. New ones appear here the moment they&apos;re posted.</p>}
+        {shown.length === 0 && (
+          <p className="text-muted">
+            {q ? `No idea matches "${query.trim()}".` : "No ideas in these sectors yet. New ones appear here the moment they're posted."}
+          </p>
+        )}
         {shown.map(i => {
           const status = requested.get(i.id);
           return (
@@ -305,6 +411,14 @@ function InvestorView({ token, ideas, fresh, interests, onChange, toast }: ViewP
           );
         })}
       </div>
+      </div>
     </section>
   );
 }
+
+const STAGE_RANK = Object.keys(STAGES);
+const SORTS = {
+  newest: { label: "Newest", compare: (a: Idea, b: Idea) => b.createdAt - a.createdAt },
+  funding: { label: "Most funding asked", compare: (a: Idea, b: Idea) => b.fundingNeeded - a.fundingNeeded },
+  stage: { label: "Most advanced", compare: (a: Idea, b: Idea) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage) },
+};

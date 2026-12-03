@@ -1,6 +1,7 @@
 # Starts every part of StartupConnect, each in its own window, in the right order.
 # Usage (from the project folder):  powershell -ExecutionPolicy Bypass -File start.ps1
 $root = $PSScriptRoot
+Set-Location $root   # the Maven wrapper looks for pom.xml in the current folder
 
 Write-Host "Building the Java modules..."
 & "$root\mvnw.cmd" -q install -DskipTests
