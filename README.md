@@ -98,8 +98,9 @@ To use an external ActiveMQ instead of the embedded one, start it on port 61616 
 
 The RMI server creates sample data on start-up (password `demo` for both):
 
-- **Sara**, founder, with three ideas
-- **Atlas Ventures**, investor
+- Founders: **Sara**, **Youssef**, **Amira**, **Mehdi**, **Ines** (11 ideas across 8 cities)
+- Investors: **Atlas Ventures** (no requests yet, best for the demo), **Carthage Angels**, **Medina Capital**
+- Sara already has one accepted request (Carthage Angels) and one waiting (Medina Capital)
 
 Open two browser windows (one private) to be the founder and the investor at the same time.
 
