@@ -13,6 +13,7 @@
     <modules>
         <module>common</module>
         <module>rmi-server</module>
+        <module>chat-server</module>
     </modules>
 
     <properties>
