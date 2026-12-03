@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { GATEWAY } from "./api";
 
 export type LiveEvent = { type: string; [key: string]: unknown };
@@ -10,7 +10,6 @@ export type LiveEvent = { type: string; [key: string]: unknown };
  * and chat lines from the TCP chat server. Reconnects every 3 s if the gateway restarts.
  */
 export function useLive(token: string | undefined, onEvent: (e: LiveEvent) => void) {
-  const [live, setLive] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const handler = useRef(onEvent);
   useEffect(() => { handler.current = onEvent; });
@@ -23,13 +22,8 @@ export function useLive(token: string | undefined, onEvent: (e: LiveEvent) => vo
     const connect = () => {
       const socket = new WebSocket(`${GATEWAY.replace(/^http/, "ws")}/ws?token=${token}`);
       ws.current = socket;
-      socket.onmessage = m => {
-        const event = JSON.parse(m.data) as LiveEvent;
-        if (event.type === "ready") setLive(true);
-        handler.current(event);
-      };
+      socket.onmessage = m => handler.current(JSON.parse(m.data) as LiveEvent);
       socket.onclose = () => {
-        setLive(false);
         if (!stopped) retry = setTimeout(connect, 3000);
       };
     };
@@ -43,5 +37,5 @@ export function useLive(token: string | undefined, onEvent: (e: LiveEvent) => vo
     return true;
   }, []);
 
-  return { live, sendChat };
+  return { sendChat };
 }

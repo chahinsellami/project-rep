@@ -70,7 +70,7 @@ export default function Dashboard() {
     }
   }, [session, refresh, toast]);
 
-  const { live, sendChat } = useLive(session?.token, onEvent);
+  const { sendChat } = useLive(session?.token, onEvent);
 
   const send = (to: string, text: string) => {
     if (!sendChat(to, text)) { toast("You're offline. Reconnecting…"); return false; }
@@ -96,10 +96,6 @@ export default function Dashboard() {
       <header className="bg-sea text-white">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 py-4 flex items-center gap-4">
           <p className="font-display text-xl font-semibold">StartupConnect</p>
-          <span className="flex items-center gap-2 text-sm text-white/80" title="Real-time connection to the gateway">
-            <span className={`size-2 rounded-full ${live ? "bg-sun" : "bg-white/40"}`} />
-            {live ? "Live" : "Connecting…"}
-          </span>
           <span className="ml-auto text-sm">
             {user.name}, {user.role === "FOUNDER" ? "founder" : "investor"}
           </span>
