@@ -14,10 +14,13 @@
         <module>common</module>
         <module>rmi-server</module>
         <module>chat-server</module>
+        <module>gateway</module>
     </modules>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
+        <!-- Spring reads @PathVariable / @RequestParam names from the bytecode -->
+        <maven.compiler.parameters>true</maven.compiler.parameters>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <activemq.version>6.4.0</activemq.version>
     </properties>
