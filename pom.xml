@@ -11,6 +11,7 @@
     <name>StartupConnect</name>
 
     <modules>
+        <module>common</module>
     </modules>
 
     <properties>
