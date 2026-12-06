@@ -46,8 +46,8 @@ public class ChatServer {
         System.out.println("[TCP] chat server listening on port " + port());
         while (!serverSocket.isClosed()) {
             try {
-                Socket socket = serverSocket.accept();
-                pool.submit(new ClientHandler(socket));
+                Socket socket = serverSocket.accept(); // waits for the next client
+                pool.submit(new ClientHandler(socket)); // one thread per client, so a slow client never blocks the others
             } catch (IOException e) {
                 if (!serverSocket.isClosed()) System.err.println("[TCP] accept failed: " + e.getMessage());
             }
@@ -100,6 +100,7 @@ public class ChatServer {
                     if (userId == null) { send("ERROR login first"); return; }
                     if (parts.length < 3 || parts[2].isBlank()) { send("ERROR empty message"); return; }
                     String to = parts[1];
+                    // RMI call to the business server: chat is allowed only after the founder accepted a request.
                     if (!canChat.test(userId, to)) { send("ERROR you can only chat after the founder accepts"); return; }
                     ClientHandler target = online.get(to);
                     if (target == null) { send("ERROR user is offline"); return; }
@@ -116,6 +117,7 @@ public class ChatServer {
     }
 
     public static void main(String[] args) throws Exception {
+        // The chat server is itself an RMI client: it asks IdeaService who may talk to whom.
         IdeaService service = (IdeaService) LocateRegistry.getRegistry("localhost", IdeaService.REGISTRY_PORT)
                 .lookup(IdeaService.BINDING_NAME);
         BiPredicate<String, String> canChat = (a, b) -> {

@@ -20,13 +20,16 @@ public class GatewayApplication {
         SpringApplication.run(GatewayApplication.class, args);
     }
 
-    /** RMI client stub, looked up in the RMI Registry. */
+    /**
+     * RMI client stub, looked up in the RMI Registry. Every REST call of the website ends up as a method call
+     * on this stub; the stub serializes the arguments and sends them to the RMI server.
+     */
     @Bean
     IdeaService ideaService(@Value("${rmi.host}") String host) throws Exception {
         return (IdeaService) LocateRegistry.getRegistry(host, IdeaService.REGISTRY_PORT).lookup(IdeaService.BINDING_NAME);
     }
 
-    /** JNDI context configured by jndi.properties. */
+    /** JNDI context configured by jndi.properties: broker URL and factory names live there, not in the code. */
     @Bean(destroyMethod = "close")
     Context jndiContext() throws Exception {
         return new InitialContext();

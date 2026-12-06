@@ -60,11 +60,14 @@ public class LiveSocketHandler extends TextWebSocketHandler {
         // Spring's WebSocketSession is not thread-safe; JMS and TCP threads both write to it.
         WebSocketSession ws = new ConcurrentWebSocketSessionDecorator(raw, 5000, 512 * 1024);
 
+        // JMS point to point: listen on this user's own queue (found by name through JNDI).
+        // Requests and answers sent while the user was away are delivered now.
         Session jms = jmsConnection.createSession(false, Session.AUTO_ACKNOWLEDGE);
         MessageConsumer consumer = jms.createConsumer(
                 (Destination) jndi.lookup("dynamicQueues/" + Messaging.userQueue(user.id())));
         consumer.setMessageListener(m -> push(ws, "notification", toMap(m)));
 
+        // TCP: one socket to the chat server per user; the browser cannot open a raw TCP connection itself.
         ChatConnection chat = null;
         try {
             chat = new ChatConnection(user.id(), line -> onChatLine(ws, line));
@@ -90,6 +93,7 @@ public class LiveSocketHandler extends TextWebSocketHandler {
         l.chat().sendMessage(to, text.length() > 2000 ? text.substring(0, 2000) : text);
     }
 
+    /** The tab was closed: free the JMS session and the TCP socket so nothing keeps running for a gone user. */
     @Override
     public void afterConnectionClosed(WebSocketSession raw, CloseStatus status) {
         Live l = live.remove(raw.getId());
@@ -123,6 +127,7 @@ public class LiveSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /** JMS MapMessage -> plain map, which Jackson turns into the JSON the website reads. */
     static Map<String, Object> toMap(Message message) {
         Map<String, Object> map = new HashMap<>();
         try {
