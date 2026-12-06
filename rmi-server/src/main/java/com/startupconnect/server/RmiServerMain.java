@@ -96,10 +96,60 @@ public class RmiServerMain {
                 "Small businesses photograph their invoices; the app reads them and prepares the monthly declaration for their accountant.",
                 "ai", "prototype", "Tunis", 180_000, now - 10 * hour);
 
+        seedMoreIdeas(service, now, hour);
+
         // A few requests already in progress, so both dashboards have history.
         service.respond(sara.id(), service.expressInterest(carthage.id(), oliveTrace.id(),
                 "We back agritech exporters. Can we visit one of the cooperatives?").id(), true);
         service.expressInterest(medina.id(), mediQueue.id(), "Interested in a pilot with a private clinic group.");
         service.expressInterest(carthage.id(), kassa.id(), "What does your monthly revenue look like?");
+    }
+
+    /** Founder, title, summary, sector, stage, city, funding (TND), hours since posting. */
+    private static final String[][] MORE_IDEAS = {
+            {"Rania", "Kiraya", "Students in Sfax find a verified room near their faculty, see real photos and sign the lease online. No more agency fees for a mattress in a garage.", "other", "prototype", "Sfax", "45000", "3"},
+            {"Rania", "BacPrep Live", "Live evening revision sessions for bac students, taught by top engineering students and paid per session with a phone top-up card.", "edtech", "customers", "Sfax", "35000", "50"},
+            {"Hamza", "FarmLink", "Farmers sell vegetables directly to restaurants in Tunis. One truck route a day, orders taken the evening before, prices 20% fairer for both.", "agritech", "customers", "Bizerte", "130000", "8"},
+            {"Hamza", "Pesticide Check", "A cheap test strip and an app that tell a market vendor in five minutes if fruit has too much pesticide residue.", "agritech", "idea", "Bizerte", "75000", "160"},
+            {"Skander", "Rakcha", "A shared electric scooter network for the campus of the University of Sfax, unlocked with the student card.", "greentech", "prototype", "Sfax", "160000", "12"},
+            {"Skander", "Recycli", "Collect plastic bottles in schools with a reverse vending machine that pays children in bus credit.", "greentech", "idea", "Sfax", "95000", "75"},
+            {"Khalil", "PharmaFind", "Type the name of a medicine and see which nearby pharmacy has it in stock right now, instead of calling ten of them.", "health", "prototype", "Tunis", "85000", "16"},
+            {"Khalil", "SafeDose", "A pill box that lights up and texts a family member when an elderly parent forgets a dose.", "health", "idea", "Tunis", "55000", "110"},
+            {"Yasmine", "Hanout Pay", "The corner shop's notebook of debts, on a phone. The grocer records credit, customers get a reminder and pay by mobile money.", "fintech", "customers", "Sousse", "140000", "6"},
+            {"Yasmine", "MicroInsure", "Weekly insurance for delivery riders: one dinar a day covers accidents and the motorbike, paid from their earnings.", "fintech", "idea", "Sousse", "220000", "90"},
+            {"Omar", "Tbib Online", "Video consultations with Tunisian doctors for people living abroad, with prescriptions sent to a pharmacy near their family.", "health", "revenue", "Tunis", "350000", "36"},
+            {"Omar", "ClinicBook", "Online booking and reminders for private clinics, so patients stop missing appointments and doctors stop losing slots.", "health", "customers", "Ariana", "120000", "130"},
+            {"Salma", "Arabic OCR", "Reads handwritten Arabic from old administrative records and makes them searchable for municipalities.", "ai", "prototype", "Tunis", "200000", "22"},
+            {"Salma", "DarijaBot", "A customer-service chatbot that understands Tunisian Darija in Latin letters and Arabic script.", "ai", "prototype", "Tunis", "260000", "4"},
+            {"Aziz", "ShipTN", "One dashboard for small online shops to book any local delivery company, print labels and track cash on delivery.", "ecommerce", "customers", "Sfax", "150000", "28"},
+            {"Aziz", "Fripe Online", "Second-hand clothes from Tunisian fripes, photographed, sized and sold online with returns accepted.", "ecommerce", "revenue", "Sfax", "80000", "100"},
+            {"Lina", "Matbakh", "Home cooks sell their dishes to office workers nearby. Orders before 10 a.m., lunch delivered by noon.", "ecommerce", "customers", "Tunis", "70000", "14"},
+            {"Lina", "Sahha Kids", "A school canteen service with balanced meals and a menu parents can see and pay for on their phone.", "health", "idea", "La Marsa", "110000", "150"},
+            {"Bilel", "SunPump", "Solar-powered water pumps for small farms, rented by season so farmers don't pay diesel up front.", "greentech", "customers", "Sidi Bouzid", "240000", "40"},
+            {"Bilel", "OliveWaste", "Turns olive mill waste water into fertiliser instead of dumping it in nature. Tested with two mills.", "greentech", "prototype", "Sfax", "180000", "84"},
+            {"Meriem", "Kitabi", "Students sell and swap last year's textbooks with students from the same school, by grade and subject.", "edtech", "customers", "Monastir", "25000", "18"},
+            {"Meriem", "LabSim", "Virtual chemistry and physics labs for high schools that don't have the equipment.", "edtech", "prototype", "Monastir", "140000", "120"},
+            {"Fares", "Garage Pro", "Mechanics publish their prices and free slots; drivers book a repair and see the bill before they arrive.", "other", "prototype", "Sousse", "65000", "26"},
+            {"Fares", "ParkSfax", "Find a free parking spot in the centre of Sfax with sensors in public car parks, and pay by text message.", "other", "idea", "Sfax", "190000", "190"},
+            {"Hiba", "Hirfa", "Short video courses in trades (plumbing, electricity, tiling) with a certificate employers recognise.", "edtech", "customers", "Gafsa", "60000", "33"},
+            {"Hiba", "JobBridge", "Matches graduates from interior regions with remote jobs at Tunisian and European companies.", "ai", "idea", "Gafsa", "100000", "7"},
+            {"Seif", "FlousHome", "Cheaper money transfers from Tunisians in France to their families, cashed out at the post office.", "fintech", "prototype", "Tunis", "400000", "56"},
+            {"Seif", "SplitBill", "Split rent, groceries and bills with flatmates; the app keeps track of who owes what.", "fintech", "revenue", "Tunis", "40000", "200"},
+            {"Rim", "AgriDrone", "Drones that map palm groves in Tozeur and spot sick trees before the disease spreads.", "agritech", "prototype", "Tozeur", "280000", "11"},
+            {"Rim", "DateMarket", "Export platform for small date producers in the south, with quality grading and buyers in Europe.", "agritech", "customers", "Kebili", "170000", "66"},
+            {"Ahmed", "MedVoice", "Doctors dictate in French or Arabic and get a structured medical report, ready to sign.", "ai", "prototype", "Sfax", "230000", "19"},
+            {"Ahmed", "QueueLess", "Virtual queue for administrations and banks: take a number online and arrive when it's your turn.", "other", "customers", "Sfax", "90000", "44"},
+    };
+
+    private static void seedMoreIdeas(IdeaServiceImpl service, long now, long hour) throws Exception {
+        for (String investor : new String[]{"Sfax Startup Fund", "Djerba Seed", "Tunisia Impact Partners", "Gabes Bay Angels"})
+            service.register(investor, "demo", Role.INVESTOR);
+        java.util.Map<String, User> founders = new java.util.HashMap<>();
+        for (String[] r : MORE_IDEAS) {
+            User founder = founders.get(r[0]);
+            if (founder == null) founders.put(r[0], founder = service.register(r[0], "demo", Role.FOUNDER));
+            service.postIdea(founder.id(), r[1], r[2], r[3], r[4], r[5], Long.parseLong(r[6]),
+                    now - Long.parseLong(r[7]) * hour);
+        }
     }
 }
