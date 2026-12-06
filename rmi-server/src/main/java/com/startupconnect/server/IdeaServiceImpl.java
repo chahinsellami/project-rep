@@ -64,6 +64,8 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
     @Override
     public User login(String name, String password) throws AppException {
         Account account = name == null ? null : accountsByName.get(name.trim().toLowerCase());
+        // Same message for an unknown name and a wrong password, and a constant-time comparison,
+        // so a caller cannot guess which accounts exist.
         if (account == null || password == null
                 || !MessageDigest.isEqual(account.passwordHash().getBytes(StandardCharsets.UTF_8),
                 hash(account.salt(), password).getBytes(StandardCharsets.UTF_8))) {
@@ -89,6 +91,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
                 required(summary, "Summary", 2000), sector, stage, required(city, "City", 40), fundingNeeded, createdAt);
         ideas.put(idea.id(), idea);
         log("idea posted " + idea.id() + " [" + sector + "] " + idea.title());
+        // RMI answers the founder right away; JMS tells every investor of the sector (topic ideas.<sector>).
         events.ideaPosted(idea);
         return idea;
     }
@@ -101,6 +104,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
                 .toList();
     }
 
+    /** synchronized: the duplicate check and the insert must happen as one step, even with two clicks at once. */
     @Override
     public synchronized Interest expressInterest(String investorId, String ideaId, String message) throws AppException {
         User investor = user(investorId, Role.INVESTOR);
@@ -116,6 +120,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
                 idea.founderId(), idea.founderName(), text, Interest.Status.PENDING, System.currentTimeMillis());
         interests.put(interest.id(), interest);
         log(investor.name() + " is interested in " + idea.id());
+        // Only the founder is concerned: JMS queue notify.<founderId>, kept by the broker if they are offline.
         events.notifyUser(idea.founderId(), "INTEREST_RECEIVED", interest);
         return interest;
     }
@@ -129,6 +134,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
                 .toList();
     }
 
+    /** Only the founder who received the request can answer it, and only once (PENDING -> ACCEPTED or DECLINED). */
     @Override
     public synchronized Interest respond(String founderId, String interestId, boolean accept) throws AppException {
         Interest interest = interests.get(interestId);
@@ -140,6 +146,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
         return updated;
     }
 
+    /** Called over RMI by the TCP chat server before it relays each message. */
     @Override
     public boolean canChat(String userA, String userB) {
         return interests.values().stream().anyMatch(i -> i.status() == Interest.Status.ACCEPTED
@@ -165,6 +172,7 @@ public class IdeaServiceImpl extends UnicastRemoteObject implements IdeaService 
         return prefix + sequence.incrementAndGet();
     }
 
+    /** SHA-256 of salt + password; the random salt per account makes two equal passwords hash differently. */
     private static String hash(String salt, String password) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");

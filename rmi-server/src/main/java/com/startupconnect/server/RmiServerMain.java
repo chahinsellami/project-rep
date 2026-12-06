@@ -20,6 +20,8 @@ public class RmiServerMain {
 
     public static void main(String[] args) throws Exception {
         boolean embeddedBroker = !java.util.Arrays.asList(args).contains("--no-broker");
+        // 1. JMS: start an ActiveMQ broker inside this process, so the project runs without installing one.
+        //    Non-persistent: messages live in memory, like the rest of the demo data.
         if (embeddedBroker) {
             BrokerService broker = new BrokerService();
             broker.setBrokerName("startupconnect");
@@ -30,6 +32,7 @@ public class RmiServerMain {
             System.out.println("[JMS] ActiveMQ broker started on " + Messaging.BROKER_URL);
         }
 
+        // 2. JMS publisher; it finds the broker through JNDI (jndi.properties).
         JmsEventPublisher publisher = new JmsEventPublisher();
         // Demo data must not send notifications: users would get toasts about requests already answered.
         AtomicBoolean seeding = new AtomicBoolean(true);
@@ -45,6 +48,8 @@ public class RmiServerMain {
         seedDemoData(service);
         seeding.set(false);
 
+        // 3. RMI: create the Registry on port 1099 and publish the service under the name "IdeaService".
+        //    Clients (gateway, chat server) call lookup("IdeaService") and get a stub.
         Registry registry = LocateRegistry.createRegistry(IdeaService.REGISTRY_PORT);
         registry.rebind(IdeaService.BINDING_NAME, service);
         System.out.println("[RMI] " + IdeaService.BINDING_NAME + " bound in registry on port " + IdeaService.REGISTRY_PORT);
