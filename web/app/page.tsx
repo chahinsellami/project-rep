@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellRing, Briefcase, Lightbulb, LockKeyhole, MessagesSquare, Plus } from "lucide-react";
 import { api, loadSession, money, moneyShort, saveSession, SECTORS, type Idea, type Role } from "@/lib/api";
@@ -38,7 +39,7 @@ export default function Home() {
         <header className="relative mx-auto max-w-7xl px-6 sm:px-10 py-5 flex items-center gap-8">
           <Logo dark />
           <nav aria-label="Main" className="ml-auto hidden md:flex items-center gap-7 text-sm text-white/80">
-            <a href="#ideas" className="hover:text-white">Ideas</a>
+            <Link href="/dashboard" className="hover:text-white">Browse ideas</Link>
             <a href="#how" className="hover:text-white">How it works</a>
             <a href="#questions" className="hover:text-white">Questions</a>
           </nav>
@@ -100,7 +101,7 @@ export default function Home() {
         <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {feedError && <p className="text-muted">{feedError}</p>}
           {ideas?.length === 0 && <p className="text-muted">No ideas yet. Be the first founder to post one.</p>}
-          {ideas?.slice(0, 3).map(i => <IdeaCard key={i.id} idea={i} compact />)}
+          {ideas?.slice(0, 6).map(i => <IdeaCard key={i.id} idea={i} compact />)}
         </div>
       </section>
 
@@ -170,7 +171,7 @@ function AuthForm({ mode, setMode, role, setRole, nameField, onDone }: {
         {mode === "login" ? "Welcome back" : "Join StartupConnect"}
       </h2>
       <p className="mt-1 text-sm text-muted">
-        {mode === "login" ? "Sign in to see the full feed and your requests." : "It takes ten seconds. No email needed."}
+        {mode === "login" ? "Sign in to message founders and investors." : "It takes ten seconds. No email needed."}
       </p>
 
       {mode === "register" && (

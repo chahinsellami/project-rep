@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell, Check, Hourglass, Inbox, LayoutGrid, Lightbulb, LogOut, MessagesSquare, Plus, Search, Send, Wallet, X,
@@ -23,10 +24,6 @@ export default function Dashboard() {
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  useEffect(() => {
-    if (session === null) router.replace("/");
-  }, [session, router]);
-
   const toast = useCallback((text: string) => {
     const id = Date.now() + Math.random();
     setToasts(t => [...t, { id, text }]);
@@ -36,7 +33,12 @@ export default function Dashboard() {
   const signOut = useCallback(() => { saveSession(null); router.replace("/"); }, [router]);
 
   const refresh = useCallback(async () => {
-    if (!session) return;
+    if (session === undefined) return;
+    if (!session) {
+      // Visitors without an account can browse every idea.
+      api.ideas().then(setIdeas).catch(e => toast((e as Error).message));
+      return;
+    }
     try {
       const [all, mine] = await Promise.all([api.ideas(), api.interests(session.token)]);
       setIdeas(all);
@@ -77,7 +79,7 @@ export default function Dashboard() {
   const { sendChat } = useLive(session?.token, onEvent);
 
   const send = (to: string, text: string) => {
-    if (!sendChat(to, text)) { toast("You're offline. Reconnectingâ€¦"); return false; }
+    if (!sendChat(to, text)) { toast("You're offline. Reconnecting…"); return false; }
     setLines(l => ({ ...l, [to]: [...(l[to] ?? []), { from: "me", text, at: Date.now() }] }));
     return true;
   };
@@ -92,7 +94,20 @@ export default function Dashboard() {
     return [...seen.values()];
   }, [interests, session]);
 
-  if (!session) return null;
+  if (session === undefined) return null;
+  if (session === null) return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 h-16 flex items-center gap-4">
+          <Logo />
+          <Link href="/#account" className={`${ui.btn} ${ui.primary} ml-auto`}>Sign in</Link>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-5 sm:px-8 py-8">
+        <InvestorView token={null} name="" ideas={ideas} fresh={fresh} interests={[]} onChange={refresh} toast={toast} chat={null} />
+      </main>
+    </div>
+  );
   const { user, token } = session;
   const founder = user.role === "FOUNDER";
   const chat = (
@@ -379,7 +394,7 @@ function PostIdeaForm({ token, onPosted }: { token: string; onPosted: () => void
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
       <div className="mt-6 flex justify-end">
         <button disabled={busy} className={`${ui.btn} ${ui.primary}`}>
-          <Send aria-hidden className="size-4" /> {busy ? "Postingâ€¦" : "Post idea"}
+          <Send aria-hidden className="size-4" /> {busy ? "Posting…" : "Post idea"}
         </button>
       </div>
     </form>
@@ -395,7 +410,7 @@ const SORTS = {
   stage: { label: "Most advanced", compare: (a: Idea, b: Idea) => STAGE_RANK.indexOf(b.stage) - STAGE_RANK.indexOf(a.stage) },
 };
 
-function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, chat }: ViewProps & { fresh: Set<string> }) {
+function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, chat }: Omit<ViewProps, "token"> & { token: string | null; fresh: Set<string> }) {
   const [followed, setFollowed] = useState<Set<string>>(new Set());
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -413,6 +428,7 @@ function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, c
   const toggle = (k: string) => setFollowed(f => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   async function contact(ideaId: string) {
+    if (!token) return;
     try {
       await api.interest(token, ideaId, message);
       setOpenFor(null); setMessage("");
@@ -423,13 +439,15 @@ function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, c
 
   return (
     <>
-      <PageTitle title={greeting(name)} subtitle="Follow the sectors you invest in. New ideas appear here as soon as they are posted." />
-      <Stats items={[
+      {token
+        ? <PageTitle title={greeting(name)} subtitle="Follow the sectors you invest in. New ideas appear here as soon as they are posted." />
+        : <PageTitle title="Startup ideas looking for funding" subtitle="Browse freely. Create an account to message founders or post your own idea." />}
+      {token && <Stats items={[
         { icon: LayoutGrid, value: String(ideas.length), label: "Ideas on the platform" },
         { icon: Send, value: String(interests.length), label: interests.length === 1 ? "Request sent" : "Requests sent" },
         { icon: Hourglass, value: String(waiting), label: "Waiting for an answer" },
         { icon: MessagesSquare, value: String(accepted), label: accepted === 1 ? "Conversation open" : "Conversations open" },
-      ]} />
+      ]} />}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="min-w-0">
@@ -497,7 +515,8 @@ function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, c
                               </div>
                             </form>
                           )}>
-                  {status ? <StatusBadge status={status} />
+                  {!token ? <Link href="/#account" className={`${ui.btn} ${ui.secondary} py-2`}>Sign in to contact</Link>
+                    : status ? <StatusBadge status={status} />
                     : !open && (
                       <button onClick={() => { setOpenFor(i.id); setMessage(""); }} className={`${ui.btn} ${ui.primary} py-2`}>
                         Contact founder
@@ -509,6 +528,19 @@ function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, c
           </div>
         </section>
 
+        {!token ? (
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <section className={`${ui.card} p-5`}>
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <MessagesSquare aria-hidden className="size-5 text-sea" /> Want to talk to a founder?
+              </h2>
+              <p className="mt-2 text-sm text-muted leading-relaxed">
+                Browsing is open to everyone. You need an account to send a request, chat with founders and investors, or post an idea.
+              </p>
+              <Link href="/#account" className={`${ui.btn} ${ui.primary} mt-4 w-full`}>Sign in or create an account</Link>
+            </section>
+          </aside>
+        ) : (
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           {chat}
           <section className={`${ui.card}`}>
@@ -533,6 +565,7 @@ function InvestorView({ token, name, ideas, fresh, interests, onChange, toast, c
               )}
           </section>
         </aside>
+        )}
       </div>
     </>
   );
